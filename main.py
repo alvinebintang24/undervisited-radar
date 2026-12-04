@@ -35,9 +35,12 @@ is the *growth rate* of daily visits, estimated by a log-linear fit over the
   empty list, which scores 1 on a no-breakout week; with only 1-2 such
   games the top pick must clear 0.5 or the answer is empty too.
 * List length.  Picks are the highest-P games above 0.10, at most
-  round(0.7 * sum of P) of them (capped at 10): short lists on quiet
-  weeks, where extra picks only dilute the score, and full lists on viral
-  weeks, where the denominator is capped by the breakout count anyway.
+  round(k * sum of P) of them (capped at 10), where k grows with how
+  active the week looks: 0.7 on quiet weeks, 0.9 once the expected
+  breakout count reaches 5, 1.0 at 8 or more.  Short lists on quiet
+  weeks, where extra picks only dilute the score, and full lists on
+  viral weeks, where the score denominator is capped by the breakout
+  count anyway so extra picks up to 10 are free upside.
 """
 
 import json
@@ -71,6 +74,13 @@ SESS_HI = 1.6      # R multiplier, avg session >= 15 min
 SESS_MID = 1.3     # R multiplier, avg session >= 10 min
 THRESH = 0.10      # minimum P to be picked
 K_MULT = 0.7       # list length = round(K_MULT * sum of P), capped at 10
+K_MULT_MID = 0.9    # on active weeks (sum of P >= 5) list 0.9x the expected
+                    # count: p04's 5th pick (P=0.32, a breakout) was cut by
+                    # the 0.7x rule while its week had 5 breakouts
+K_MULT_VIRAL = 1.0  # on viral weeks (sum of P >= 8) list ~the full expected
+                    # breakout count: the score denominator is capped by
+                    # min(#breakouts, 10), so picks up to 10 are free upside
+                    # there, while 0.7x leaves correct picks unlisted
 SMALL_WEEK_TOP = 0.5  # with <= 2 strong growers, top P must clear this
 
 
@@ -194,7 +204,10 @@ def rank(snapshot):
         return []
 
     expected = sum(p for p, _ in scored)
-    k = int(round(expected * K_MULT))
+    km = K_MULT_VIRAL if expected >= 8 else (
+        K_MULT_MID if expected >= 5 else K_MULT
+    )
+    k = int(round(expected * km))
     k = max(1, min(10, k))
     return [gid for p, gid in scored if p >= THRESH][:k]
 
