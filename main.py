@@ -2,8 +2,8 @@
 """Undervisited Radar: rank the Roblox games most likely to break out.
 
 Reads one snapshot JSON ({"snapshot_date": ..., "games": [...]}) from the
-single *.in file under /input (or argv[1]) and writes {"ranked": [...]} to
-/output/<id>.out (or argv[2]).  Stdlib only, deterministic, no network.
+single *.in file under /input (or $MAKEFUN_INPUT_DIR, or argv[1]) and writes
+{"ranked": [...]} to /output/<id>.out (or $MAKEFUN_OUTPUT_DIR, or argv[2]).  Stdlib only, deterministic, no network.
 
 Model (fitted on the kit's 12 practice snapshots, whose outcomes are public):
 a game breaks out when its visits plus its next-30-days visits reach 100,000,
@@ -203,17 +203,21 @@ def find_case():
     """Locate the input file and the output path for this run.
 
     The grader mounts one <id>.in under /input and expects /output/<id>.out.
+    The mount directories also come as MAKEFUN_INPUT_DIR / MAKEFUN_OUTPUT_DIR
+    (under the process driver those point at host temp dirs instead of the
+    literal /input and /output, so the variables win when they are set).
     argv[1]/argv[2] override both paths (handy for local runs).
     """
     if len(sys.argv) >= 3:
         return sys.argv[1], sys.argv[2]
-    in_dir = "/input"
+    in_dir = os.environ.get("MAKEFUN_INPUT_DIR") or "/input"
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR") or "/output"
     names = sorted(os.listdir(in_dir))
     ins = [n for n in names if n.endswith(".in")]
     if not ins:
-        raise FileNotFoundError("no .in file under /input")
+        raise FileNotFoundError("no .in file under %s" % in_dir)
     case_id = ins[0][:-3]
-    return os.path.join(in_dir, ins[0]), os.path.join("/output", case_id + ".out")
+    return os.path.join(in_dir, ins[0]), os.path.join(out_dir, case_id + ".out")
 
 
 def main():
